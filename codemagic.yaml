@@ -2,7 +2,7 @@ workflows:
   timeline-ios:
     name: TimeLine 2.2 IPA
     instance_type: mac_mini_m2
-    max_build_duration: 30
+    max_build_duration: 45
     environment:
       xcode: latest
     scripts:
@@ -12,6 +12,15 @@ workflows:
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
           test -d TimeLine.xcodeproj
+      - name: Install Metal Toolchain
+        script: |
+          set -euo pipefail
+          xcodebuild -downloadComponent MetalToolchain
+          TMP_METAL=$(mktemp -d)
+          trap 'rm -rf "$TMP_METAL"' EXIT
+          printf '#include <metal_stdlib>\n' > "$TMP_METAL/check.metal"
+          xcrun -sdk iphoneos metal -c "$TMP_METAL/check.metal" -o "$TMP_METAL/check.air"
+          test -s "$TMP_METAL/check.air"
       - name: Build unsigned application
         script: |
           set -euo pipefail
