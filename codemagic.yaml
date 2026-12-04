@@ -8,13 +8,32 @@ workflows:
     scripts:
       - name: Generate project
         script: |
+          set -euo pipefail
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
+          test -d TimeLine.xcodeproj
       - name: Build unsigned application
         script: |
+          set -euo pipefail
+          rm -rf build output
+          xcodebuild -version
           xcodebuild -project TimeLine.xcodeproj -scheme TimeLine -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Validate and package IPA
+        script: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/TimeLine.app"
+          test -d "$APP"
+          test -f "$APP/Info.plist"
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          test -s "$APP/$EXECUTABLE"
+          file "$APP/$EXECUTABLE"
           mkdir -p output/Payload
-          cp -R build/Build/Products/Release-iphoneos/TimeLine.app output/Payload/
-          cd output && zip -qr TimeLine-unsigned.ipa Payload
+          cp -R "$APP" output/Payload/
+          (cd output && zip -qr TimeLine-unsigned.ipa Payload)
+          unzip -t output/TimeLine-unsigned.ipa
+          unzip -p output/TimeLine-unsigned.ipa "Payload/TimeLine.app/$EXECUTABLE" > output/validated-executable
+          test -s output/validated-executable
+          rm output/validated-executable
+          ls -lh output/TimeLine-unsigned.ipa
     artifacts:
       - output/*.ipa
