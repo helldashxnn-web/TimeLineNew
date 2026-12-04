@@ -1,0 +1,21 @@
+name: TimeLine
+options:
+  deploymentTarget:
+    iOS: '26.0'
+targets:
+  TimeLine:
+    type: application
+    platform: iOS
+    sources: [TimeLine]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.menntalist.timeline2
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: TimeLine
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: 1
+        SWIFT_VERSION: 5.0
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: 2.2
+        CURRENT_PROJECT_VERSION: 3
