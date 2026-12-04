@@ -28,7 +28,7 @@ workflows:
           app="$CM_BUILD_DIR/build/Build/Products/Release-iphoneos/TimeLine.app"
           exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
           test -s "$app/$exe"
-          xcrun lipo -verify_arch arm64 "$app/$exe"
+          xcrun lipo "$app/$exe" -verify_arch arm64
           pkg=$(mktemp -d)
           mkdir -p "$pkg/Payload" "$CM_BUILD_DIR/output"
           ditto "$app" "$pkg/Payload/TimeLine.app"
