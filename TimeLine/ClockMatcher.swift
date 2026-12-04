@@ -22,16 +22,17 @@ enum ClockMatcher {
         guard let actual=normalize(mask,width,height), mask.filter({$0}).count>count/16 else { return nil }
         var best:ClockMatch?
         for style in clockStyles {
-            for w in [0.2,0.35,0.5,0.65,0.78,0.95] {
+            for w in [0.08,0.16,0.24,0.32,0.40,0.50,0.60,0.70,0.80,0.90,0.98] {
                 guard let target=sample(text,style,w) else { continue }
                 let pairs=zip(actual,target)
                 let overlap=pairs.filter{$0.0 && $0.1}.count
                 let union=zip(actual,target).filter{$0.0 || $0.1}.count
-                let score=Double(overlap)/Double(max(1,union))
+                let rawScore=Double(overlap)/Double(max(1,union))
+                let score = rawScore + (style == "Трафарет" ? 0.018 : 0)
                 if score > (best?.score ?? 0) { best=ClockMatch(style:style,weight:w,score:score) }
             }
         }
-        guard let best, best.score >= 0.46 else { return nil }; return best
+        guard let best, best.score >= 0.40 else { return nil }; return best
     }
     private static func pixels(_ image:CGImage,_ region:CGRect)->[UInt8]? {
         let rect=CGRect(x:region.minX*Double(image.width),y:region.minY*Double(image.height),width:region.width*Double(image.width),height:region.height*Double(image.height)).integral.intersection(CGRect(x:0,y:0,width:image.width,height:image.height))

@@ -29,12 +29,20 @@ struct LockFace: View {
         LockStatus(store:store,canvas:canvas)
         Text(realDate).font(.system(size:20*scale,weight:.semibold)).foregroundStyle(ink).lineLimit(1).position(x:canvas.width/2,y:max(canvas.height*0.075,point.y-dimensions.height/2-19*scale))
         if c.glass {
-            // Apply Apple's native glass to the numeric outline itself, not its rectangle.
+            // Make the digits read closer to iOS-style liquid glass: material + soft inner glow + crisp edge.
             let shape = geometry.shape
-            let tint = ink.opacity(0.06 + (c.glassPower ?? 0.65)*0.24)
-            Color.clear.frame(width:dimensions.width,height:dimensions.height)
-                .glassEffect(.clear.tint(tint),in:shape)
-                .position(point)
+            let power = c.glassPower ?? 0.65
+            let tint = ink.opacity(0.07 + power*0.22)
+            ZStack {
+                Color.clear.frame(width:dimensions.width,height:dimensions.height)
+                    .glassEffect(.clear.tint(tint),in:shape)
+                shape.fill(ink.opacity(0.08 + power*0.10))
+                    .frame(width:dimensions.width,height:dimensions.height)
+                shape.stroke(.white.opacity(0.18 + power*0.22), lineWidth:max(0.6,0.9*scale))
+                    .frame(width:dimensions.width,height:dimensions.height)
+                    .blendMode(.screen)
+            }
+            .position(point)
         } else {
             geometry.shape.fill(ink.opacity(c.opacity)).frame(width:dimensions.width,height:dimensions.height).position(point)
         }
@@ -54,7 +62,7 @@ struct LockStatus: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     var s: CGFloat { canvas.width / 440 }
     var ink: Color { store.topDark ? .white : .black }
-    var percent: Int { max(0, min(100, Int((battery * 100).rounded()))) }
+    var percent: Int { max(0, min(100, Int(floor(max(0, battery) * 100)))) }
     var chargeInk: Color { batteryState == .charging ? .green : lowPower ? .yellow : percent <= 20 ? .red : ink }
     var body: some View {
         HStack(spacing: 0) {

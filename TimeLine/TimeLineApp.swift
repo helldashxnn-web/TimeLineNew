@@ -126,10 +126,14 @@ struct Profile: Codable, Identifiable { var id = UUID(); var name: String; var c
         let text = best.topCandidates(1).first?.string ?? "09:41"
         config.leading = text.hasPrefix("0") || text.count >= 5
         config.colorMode = "Авто"; refreshColors()
-        referenceMessage = "Размер и положение определены. Шрифт и материал уточните в редакторе."
+        referenceMessage = "Размер и положение определены по одному образцу. Теперь можно открыть редактор и при желании только слегка подправить стиль."
         if let photo, let clean, let match=ClockMatcher.match(reference:photo,clean:clean,region:CGRect(x:config.maskX,y:config.maskY,width:config.maskW,height:config.maskH),text:text) {
             config.clockStyle=match.style; config.weight=match.weight
-            referenceMessage = "Размер, положение и приблизительный стиль определены. Проверьте материал и точность в редакторе."
+            referenceMessage = "Размер, положение и максимально близкий стиль определены автоматически по одному образцу. Дополнительное сканирование цифр не требуется."
+        } else {
+            config.clockStyle = "Трафарет"
+            config.weight = max(config.weight, 0.34)
+            referenceMessage = "Часы найдены. Для наибольшего сходства автоматически включён трафаретный системный стиль; при желании подправьте его в редакторе."
         }
         // Fit using the very same visible glyph outlines as the final clock.
         let geo=clockGeometry(text,config)

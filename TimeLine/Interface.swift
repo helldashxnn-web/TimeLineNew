@@ -41,7 +41,7 @@ struct Home: View {
     var body: some View { NavigationStack { ScrollView { VStack(spacing: 19) {
         VStack(spacing: 8) {
             Image(systemName: "clock.arrow.circlepath").font(.system(size: 83,weight: .light)).foregroundStyle(LinearGradient(colors:[.white,ice,.white,.blue.opacity(0.75)],startPoint:.topLeading,endPoint:.bottomTrailing)).shadow(color:ice.opacity(0.8),radius: 10).shadow(color:.blue.opacity(0.5),radius:22).padding(.top, 21).padding(.bottom, 7)
-            HStack(alignment: .firstTextBaseline,spacing: 8) { Text("TimeLine").font(.system(size: 40,weight:.semibold)).tracking(-2); Text("2.3.1").font(.title2.weight(.light)).foregroundStyle(ice) }
+            HStack(alignment: .firstTextBaseline,spacing: 8) { Text("TimeLine").font(.system(size: 40,weight:.semibold)).tracking(-2); Text("2.4").font(.title2.weight(.light)).foregroundStyle(ice) }
             Text("Управляй временем").font(.subheadline).foregroundStyle(.white.opacity(0.72))
         }.frame(maxWidth:.infinity)
         ShineButton(title:"Начать фокус",icon:"play.fill") { run = true }.padding(.vertical, 7)
@@ -52,7 +52,7 @@ struct Home: View {
             Button { preview = true } label: { Item("Предпросмотр","eye") { Image(systemName:"chevron.right").font(.caption).foregroundStyle(ice) } }
         }.buttonStyle(.plain)
         NavigationLink { Instructions() } label: { Label("Инструкция",systemImage:"questionmark.circle").font(.subheadline).padding(.horizontal,19).padding(.vertical,12).glassEffect(.regular.interactive(),in:.capsule) }.buttonStyle(.plain)
-        Text("2.3.1  /  iOS 26").font(.caption.monospaced()).foregroundStyle(.secondary)
+        Text("2.4  /  iOS 26").font(.caption.monospaced()).foregroundStyle(.secondary)
     }.padding(24) }.background { MetalBackdrop() }.toolbar(.hidden,for:.navigationBar) }.fullScreenCover(isPresented:$run) { Show(store:store,preview:false) }.fullScreenCover(isPresented:$preview) { Show(store:store,preview:true) } }
 }
 struct Performance: View {
@@ -88,7 +88,7 @@ struct DisplaySettings: View {
             PhotosPicker(selection:$reference,matching:.images) { photoTile(store.photo,"Образец с часами") }.buttonStyle(.plain)
             PhotosPicker(selection:$wallpaper,matching:.images) { photoTile(store.clean,"Чистые обои") }.buttonStyle(.plain)
         }
-        Text("Загрузите обои без часов, даты и системных панелей. Образец с часами нужен только для распознавания.").font(.caption).foregroundStyle(.white.opacity(0.68))
+        Text("Загрузите чистые обои без часов, даты и системных панелей. Одного образца с часами достаточно: приложение подберёт положение, размер и максимально похожий стиль автоматически.").font(.caption).foregroundStyle(.white.opacity(0.68))
         GlassPanel {
             Button { Task { message = await store.detect() ? store.referenceMessage : "Часы не найдены. Настройте их вручную."; notice = true } } label: { Item("Определить часы автоматически","viewfinder") { Image(systemName:"chevron.right").font(.caption) } }.buttonStyle(.plain); Line()
             NavigationLink { ClockEditor(store:store) } label: { Item("Настройка часов","clock") { Image(systemName:"chevron.right").font(.caption) } }.buttonStyle(.plain); Line()
@@ -122,4 +122,4 @@ struct Profiles: View {
     @ObservedObject var store:Store; @State private var name=""
     var body:some View { Page("Профили") { SectionTitle("Новый профиль"); GlassPanel { TextField("Название профиля",text:$name).padding(.vertical,15); Line(); Button { store.profiles.append(Profile(name:name,config:store.config)); name="" } label:{Item("Сохранить настройки","plus.circle") { Image(systemName:"checkmark") }}.disabled(name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty) }; SectionTitle("Сохранённые"); ForEach(store.profiles) { p in GlassPanel { HStack { Button { var c=p.config; c.grid=c.gridMode; c.trigger=c.triggerMode; store.config=c; store.refreshColors() } label:{Item(p.name,"square.stack.3d.up") { if p.config == store.config { Image(systemName:"checkmark.circle.fill").foregroundStyle(ice) } }}.buttonStyle(.plain); Menu { Button("Удалить",role:.destructive) { store.profiles.removeAll{$0.id==p.id} } } label:{Image(systemName:"ellipsis").padding(8)} } } }; if store.profiles.isEmpty { Text("Пока нет сохранённых профилей").font(.subheadline).foregroundStyle(.secondary) } } }
 }
-struct Instructions: View { var body:some View { Page("Инструкция") { SectionTitle("01 / Подготовка"); GlassPanel { Text("Загрузите чистые обои. При необходимости добавьте образец часов для автоматической оценки размера и положения. Настройте шрифт, материал и направление.").padding(.vertical,16) }; SectionTitle("02 / Представление"); GlassPanel { Text("Нажмите одну цифру в сетке. Часы сразу покажут смещённое время. Следующее касание или кнопка громкости запустит перемотку к реальному времени. Выйти: свайп двумя пальцами вниз или свайп вниз от верхнего края.").padding(.vertical,16) }; SectionTitle("03 / Ограничения"); GlassPanel { Text("Системное время не изменяется. На экране представления верхняя панель отрисовывается без второго времени. Заряд и Wi-Fi актуальные; оператор, беззвучный режим и палочки связи задаются во внешнем виде. Нижние кнопки декоративные. Громкость — экспериментальный режим. Профили хранят настройки, не отдельные обои.").padding(.vertical,16) } } } }
+struct Instructions: View { var body:some View { Page("Инструкция") { SectionTitle("01 / Подготовка"); GlassPanel { Text("Загрузите чистые обои. При необходимости добавьте образец часов для автоматической оценки размера и положения. Настройте шрифт, материал и направление.").padding(.vertical,16) }; SectionTitle("02 / Представление"); GlassPanel { Text("Нажмите одну цифру в сетке. Часы сразу покажут смещённое время. Следующее касание или кнопка громкости запустит перемотку к реальному времени. Выйти: свайп двумя пальцами вниз или свайп вниз от верхнего края.").padding(.vertical,16) }; SectionTitle("03 / Ограничения"); GlassPanel { Text("Системное время не изменяется. На экране представления верхняя панель отрисовывается без второго времени. Заряд и Wi‑Fi берутся из системы; оператор, беззвучный режим и палочки связи задаются во внешнем виде. Для часов достаточно одного образца — вручную сканировать цифры не нужно. Нижние кнопки декоративные. Громкость — экспериментальный режим. Профили хранят настройки, не отдельные обои.").padding(.vertical,16) } } } }

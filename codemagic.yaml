@@ -1,6 +1,6 @@
 workflows:
   timeline-ios:
-    name: TimeLine 2.3.1 IPA
+    name: TimeLine 2.4 IPA
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
