@@ -1,4 +1,5 @@
 import UIKit
+import SwiftUI
 
 // A conservative silhouette comparison. It is not Apple's private clock renderer.
 struct ClockMatch {
@@ -20,9 +21,9 @@ enum ClockMatcher {
         let mask=raw.map{$0>threshold}
         guard let actual=normalize(mask,width,height), mask.filter({$0}).count>count/16 else { return nil }
         var best:ClockMatch?
-        for style in ["Классика","Округлый","Трафарет","С засечками","Моноширинный"] {
-            for (weight,w) in [(UIFont.Weight.thin,0.2),(.light,0.35),(.regular,0.5),(.medium,0.65),(.semibold,0.78),(.bold,0.95)] {
-                guard let target=sample(text,style,weight) else { continue }
+        for style in clockStyles {
+            for w in [0.2,0.35,0.5,0.65,0.78,0.95] {
+                guard let target=sample(text,style,w) else { continue }
                 let pairs=zip(actual,target)
                 let overlap=pairs.filter{$0.0 && $0.1}.count
                 let union=zip(actual,target).filter{$0.0 || $0.1}.count
@@ -42,19 +43,17 @@ enum ClockMatcher {
         }
         return ok ? bytes : nil
     }
-    private static func sample(_ text:String,_ style:String,_ weight:UIFont.Weight)->[Bool]? {
-        var font=UIFont.monospacedDigitSystemFont(ofSize:100,weight:weight)
-        let design:UIFontDescriptor.SystemDesign? = style == "Округлый" ? .rounded : style == "С засечками" ? .serif : style == "Моноширинный" ? .monospaced : nil
-        if let design,let d=font.fontDescriptor.withDesign(design) { font=UIFont(descriptor:d,size:100) }
-        let attrs:[NSAttributedString.Key:Any]=[.font:font,.foregroundColor:UIColor.white]
-        let sz=(text as NSString).size(withAttributes:attrs)
-        let format=UIGraphicsImageRendererFormat();format.scale=1;format.opaque=true
-        let image=UIGraphicsImageRenderer(size:CGSize(width:ceil(sz.width)+8,height:ceil(sz.height)+8),format:format).image { ctx in
-            UIColor.black.setFill();ctx.fill(CGRect(origin:.zero,size:CGSize(width:ceil(sz.width)+8,height:ceil(sz.height)+8)))
-            (text as NSString).draw(at:CGPoint(x:4,y:4),withAttributes:attrs)
-            if style == "Трафарет" { var x:CGFloat=4; for char in text { let w=(String(char) as NSString).size(withAttributes:attrs).width; if "03689".contains(char) { UIColor.black.setFill();ctx.fill(CGRect(x:x+w/2-1.6,y:0,width:3.2,height:sz.height+8)) }; x+=w } }
+    private static func sample(_ text:String,_ style:String,_ weight:Double)->[Bool]? {
+        var c=Config(); c.clockStyle=style; c.weight=weight
+        let geo=clockGeometry(text,c)
+        let format=UIGraphicsImageRendererFormat(); format.scale=1; format.opaque=true
+        let image=UIGraphicsImageRenderer(size:CGSize(width:width,height:height),format:format).image { ctx in
+            UIColor.black.setFill(); ctx.fill(CGRect(x:0,y:0,width:width,height:height))
+            ctx.cgContext.setFillColor(UIColor.white.cgColor)
+            ctx.cgContext.addPath(geo.shape.path(in:CGRect(x:2,y:2,width:width-4,height:height-4)).cgPath)
+            ctx.cgContext.fillPath()
         }
-        guard let cg=image.cgImage,let p=pixels(cg,CGRect(x:0,y:0,width:1,height:1)) else{return nil}
+        guard let cg=image.cgImage,let p=pixels(cg,CGRect(x:0,y:0,width:1,height:1)) else { return nil }
         return normalize((0..<width*height).map{p[$0*4]>100},width,height)
     }
     private static func normalize(_ a:[Bool],_ w:Int,_ h:Int)->[Bool]? {

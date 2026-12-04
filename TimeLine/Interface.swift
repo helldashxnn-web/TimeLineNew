@@ -41,7 +41,7 @@ struct Home: View {
     var body: some View { NavigationStack { ScrollView { VStack(spacing: 19) {
         VStack(spacing: 8) {
             Image(systemName: "clock.arrow.circlepath").font(.system(size: 83,weight: .light)).foregroundStyle(LinearGradient(colors:[.white,ice,.white,.blue.opacity(0.75)],startPoint:.topLeading,endPoint:.bottomTrailing)).shadow(color:ice.opacity(0.8),radius: 10).shadow(color:.blue.opacity(0.5),radius:22).padding(.top, 21).padding(.bottom, 7)
-            HStack(alignment: .firstTextBaseline,spacing: 8) { Text("TimeLine").font(.system(size: 40,weight:.semibold)).tracking(-2); Text("2.2").font(.title2.weight(.light)).foregroundStyle(ice) }
+            HStack(alignment: .firstTextBaseline,spacing: 8) { Text("TimeLine").font(.system(size: 40,weight:.semibold)).tracking(-2); Text("2.3.1").font(.title2.weight(.light)).foregroundStyle(ice) }
             Text("Управляй временем").font(.subheadline).foregroundStyle(.white.opacity(0.72))
         }.frame(maxWidth:.infinity)
         ShineButton(title:"Начать фокус",icon:"play.fill") { run = true }.padding(.vertical, 7)
@@ -52,7 +52,7 @@ struct Home: View {
             Button { preview = true } label: { Item("Предпросмотр","eye") { Image(systemName:"chevron.right").font(.caption).foregroundStyle(ice) } }
         }.buttonStyle(.plain)
         NavigationLink { Instructions() } label: { Label("Инструкция",systemImage:"questionmark.circle").font(.subheadline).padding(.horizontal,19).padding(.vertical,12).glassEffect(.regular.interactive(),in:.capsule) }.buttonStyle(.plain)
-        Text("2.2  /  iOS 26").font(.caption.monospaced()).foregroundStyle(.secondary)
+        Text("2.3.1  /  iOS 26").font(.caption.monospaced()).foregroundStyle(.secondary)
     }.padding(24) }.background { MetalBackdrop() }.toolbar(.hidden,for:.navigationBar) }.fullScreenCover(isPresented:$run) { Show(store:store,preview:false) }.fullScreenCover(isPresented:$preview) { Show(store:store,preview:true) } }
 }
 struct Performance: View {
@@ -99,6 +99,19 @@ struct DisplaySettings: View {
             Choice(title:"Формат времени",symbol:"globe",choices:["24 часа","12 часов"],value:$store.config.format); Line()
             Item("Нижние кнопки","flashlight.off.fill") { Toggle("",isOn:$store.config.shortcuts).labelsHidden() }
         }
+        SectionTitle("Верхняя панель")
+        GlassPanel {
+            Item("Оператор","antenna.radiowaves.left.and.right") {
+                TextField("Название",text:Binding(get:{store.config.carrier},set:{store.config.carrierText=String($0.prefix(24))}))
+                    .multilineTextAlignment(.trailing).textInputAutocapitalization(.never).autocorrectionDisabled().foregroundStyle(ice)
+            }; Line()
+            Button { message = store.detectCarrier() ? "Название прочитано с образца: \(store.config.carrier)" : "Оператор не распознан. Введите название вручную."; notice = true } label: {
+                Item("Считать оператора с образца","viewfinder") { Image(systemName:"chevron.right").font(.caption) }
+            }.buttonStyle(.plain); Line()
+            Item("Значок беззвучного режима","bell.slash") { Toggle("",isOn:Binding(get:{store.config.showSilent},set:{store.config.silentIcon=$0})).labelsHidden() }; Line()
+            Item("Палочки связи: \(store.config.bars)","antenna.radiowaves.left.and.right") { Stepper("",value:Binding(get:{store.config.bars},set:{store.config.signalBars=$0}),in:0...4).labelsHidden() }
+        }
+        Text("Заряд батареи и подключение Wi-Fi обновляются автоматически. Оператор, значок беззвучного режима и уровень сигнала настраиваются вручную; iOS не предоставляет надёжного публичного доступа к этим данным.").font(.caption).foregroundStyle(.white.opacity(0.68))
         SectionTitle("Предпросмотр")
         GeometryReader { g in LockFace(store:store,date:Date(),canvas:g.size) }.aspectRatio(440.0/956,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:22)).overlay { RoundedRectangle(cornerRadius:22).stroke(ice.opacity(0.4),lineWidth:1) }.frame(maxWidth:240).frame(maxWidth:.infinity)
     }.onChange(of:reference) { _,item in load(item,false) }.onChange(of:wallpaper) { _,item in load(item,true) }.alert("Распознавание",isPresented:$notice) { Button("ОК",role:.cancel) {} } message:{Text(message)} }
@@ -109,4 +122,4 @@ struct Profiles: View {
     @ObservedObject var store:Store; @State private var name=""
     var body:some View { Page("Профили") { SectionTitle("Новый профиль"); GlassPanel { TextField("Название профиля",text:$name).padding(.vertical,15); Line(); Button { store.profiles.append(Profile(name:name,config:store.config)); name="" } label:{Item("Сохранить настройки","plus.circle") { Image(systemName:"checkmark") }}.disabled(name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty) }; SectionTitle("Сохранённые"); ForEach(store.profiles) { p in GlassPanel { HStack { Button { var c=p.config; c.grid=c.gridMode; c.trigger=c.triggerMode; store.config=c; store.refreshColors() } label:{Item(p.name,"square.stack.3d.up") { if p.config == store.config { Image(systemName:"checkmark.circle.fill").foregroundStyle(ice) } }}.buttonStyle(.plain); Menu { Button("Удалить",role:.destructive) { store.profiles.removeAll{$0.id==p.id} } } label:{Image(systemName:"ellipsis").padding(8)} } } }; if store.profiles.isEmpty { Text("Пока нет сохранённых профилей").font(.subheadline).foregroundStyle(.secondary) } } }
 }
-struct Instructions: View { var body:some View { Page("Инструкция") { SectionTitle("01 / Подготовка"); GlassPanel { Text("Загрузите чистые обои. При необходимости добавьте образец часов для автоматической оценки размера и положения. Настройте шрифт, материал и направление.").padding(.vertical,16) }; SectionTitle("02 / Представление"); GlassPanel { Text("Нажмите одну цифру в сетке. Часы сразу покажут смещённое время. Следующее касание или кнопка громкости запустит перемотку к реальному времени. Выйти: свайп двумя пальцами вниз или свайп вниз от верхнего края.").padding(.vertical,16) }; SectionTitle("03 / Ограничения"); GlassPanel { Text("Системное время не изменяется. Статус-бар настоящий, но его вид определяет iOS. Нижние кнопки декоративные. Громкость — экспериментальный режим. Профили хранят настройки, не отдельные обои.").padding(.vertical,16) } } } }
+struct Instructions: View { var body:some View { Page("Инструкция") { SectionTitle("01 / Подготовка"); GlassPanel { Text("Загрузите чистые обои. При необходимости добавьте образец часов для автоматической оценки размера и положения. Настройте шрифт, материал и направление.").padding(.vertical,16) }; SectionTitle("02 / Представление"); GlassPanel { Text("Нажмите одну цифру в сетке. Часы сразу покажут смещённое время. Следующее касание или кнопка громкости запустит перемотку к реальному времени. Выйти: свайп двумя пальцами вниз или свайп вниз от верхнего края.").padding(.vertical,16) }; SectionTitle("03 / Ограничения"); GlassPanel { Text("Системное время не изменяется. На экране представления верхняя панель отрисовывается без второго времени. Заряд и Wi-Fi актуальные; оператор, беззвучный режим и палочки связи задаются во внешнем виде. Нижние кнопки декоративные. Громкость — экспериментальный режим. Профили хранят настройки, не отдельные обои.").padding(.vertical,16) } } } }

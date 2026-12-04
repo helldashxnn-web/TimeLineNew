@@ -3,6 +3,7 @@ import Combine
 import PhotosUI
 import Vision
 import UIKit
+import Network
 
 @main struct TimeLineApp: App {
     var body: some Scene { WindowGroup { Home().preferredColorScheme(.dark) } }
@@ -11,12 +12,18 @@ import UIKit
 struct Config: Codable, Equatable {
     var grid = "Видимая", zero = true, direction = "Назад", extra = 0
     var animate = true, delay = 3.0, speed = 12.0, trigger = "Касание", alert = false, haptics = true
-    var format = "24 часа", leading = true, size = 100.0, position = 0.19, weight = 0.4, opacity = 0.95, glass = true, darkText = false
+    var format = "24 часа", leading = true, size = 100.0, position = 0.19, weight = 0.4, opacity = 1.0, glass = true, darkText = false
     var maskX = 0.12, maskY = 0.12, maskW = 0.76, maskH = 0.18
     var exact = false, targetHour = 12, targetMinute = 0, shortcuts = true
     // Optional fields allow 2.1 settings and profiles to migrate without losing data.
+    var clockRendererRevision: Int? = nil
     var clockStyle: String? = nil, colorMode: String? = nil, colorHex: String? = nil
     var clockX: Double? = nil, stretch: Double? = nil, faint: Double? = nil, glassPower: Double? = nil
+    // Optional: old 2.3 configurations and profiles decode without resetting.
+    var carrierText: String? = nil, silentIcon: Bool? = nil, signalBars: Int? = nil
+    var carrier: String { carrierText ?? "beeline" }
+    var showSilent: Bool { silentIcon ?? true }
+    var bars: Int { min(4, max(0, signalBars ?? 4)) }
     var style: String { clockStyle ?? "Классика" }
     var mode: String { colorMode ?? "Авто" }
     var x: Double { clockX ?? 0.5 }
@@ -34,14 +41,51 @@ struct Profile: Codable, Identifiable { var id = UUID(); var name: String; var c
     @Published var clockDark = true
     @Published var bottomDark = true
     @Published var referenceMessage = ""
+    @Published private(set) var wifiActive = false
+    private let networkMonitor = NWPathMonitor()
     private var folder: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
     init() {
         if let d = UserDefaults.standard.data(forKey: "config"), let c = try? JSONDecoder().decode(Config.self, from: d) { config = c }
         if let d = UserDefaults.standard.data(forKey: "profiles"), let p = try? JSONDecoder().decode([Profile].self, from: d) { profiles = p }
         config.grid = config.gridMode; config.trigger = config.triggerMode
+        if config.clockRendererRevision == nil {
+            // Old "Прозрачность" slider was labeled backwards. Repair very dim legacy values once.
+            if config.opacity <= 0.30 { config.opacity = 1 }
+            config.clockRendererRevision = 1
+        }
+        profiles = profiles.map { profile in
+            var p=profile
+            if p.config.clockRendererRevision == nil {
+                if p.config.opacity <= 0.30 { p.config.opacity = 1 }
+                p.config.clockRendererRevision=1
+            }
+            return p
+        }
         photo = UIImage(contentsOfFile: folder.appendingPathComponent("screen.jpg").path)
         clean = UIImage(contentsOfFile: folder.appendingPathComponent("wallpaper.png").path)
         refreshColors()
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        networkMonitor.pathUpdateHandler = { [weak self] path in
+            let wifi = path.status == .satisfied && path.usesInterfaceType(.wifi)
+            DispatchQueue.main.async { self?.wifiActive = wifi }
+        }
+        networkMonitor.start(queue: DispatchQueue(label: "timeline.network"))
+    }
+    // OCR reads the chosen reference, not the current SIM or silent switch.
+    func detectCarrier() -> Bool {
+        guard let cg = photo?.cgImage else { return false }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.regionOfInterest = CGRect(x: 0.055, y: 0.942, width: 0.27, height: 0.042)
+        do { try VNImageRequestHandler(cgImage: cg).perform([request]) } catch { return false }
+        let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+            .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.count <= 24,
+              text.rangeOfCharacter(from: .letters) != nil,
+              text.range(of: #"\d{1,2}[:.]\d{2}"#, options: .regularExpression) == nil else { return false }
+        config.carrierText = text
+        return true
     }
     func save() { UserDefaults.standard.set(try? JSONEncoder().encode(config), forKey: "config"); UserDefaults.standard.set(try? JSONEncoder().encode(profiles), forKey: "profiles") }
     func setPhoto(_ image: UIImage, clean isClean: Bool) {
@@ -80,10 +124,6 @@ struct Profile: Codable, Identifiable { var id = UUID(); var name: String; var c
         config.maskX = max(0, r.minX-0.02); config.maskY = max(0, 1-r.maxY-0.02); config.maskW = min(1-config.maskX,r.width+0.04); config.maskH = min(1-config.maskY,r.height+0.04)
         config.position = 1-r.midY; config.clockX = r.midX
         let text = best.topCandidates(1).first?.string ?? "09:41"
-        let font = UIFont.systemFont(ofSize: 100, weight: .regular).monospacedEquivalent
-        let width = (text as NSString).size(withAttributes: [.font: font]).width
-        config.size = min(240,max(34,r.width*440/max(1,width)*100))
-        config.stretch = min(2.6,max(0.7,r.height*956/max(1,config.size*0.73)))
         config.leading = text.hasPrefix("0") || text.count >= 5
         config.colorMode = "Авто"; refreshColors()
         referenceMessage = "Размер и положение определены. Шрифт и материал уточните в редакторе."
@@ -91,6 +131,10 @@ struct Profile: Codable, Identifiable { var id = UUID(); var name: String; var c
             config.clockStyle=match.style; config.weight=match.weight
             referenceMessage = "Размер, положение и приблизительный стиль определены. Проверьте материал и точность в редакторе."
         }
+        // Fit using the very same visible glyph outlines as the final clock.
+        let geo=clockGeometry(text,config)
+        config.size = min(240,max(34,r.width*440/max(0.01,geo.size.width/geo.size.height*0.75)))
+        config.stretch = min(2.6,max(0.7,r.height*956/max(1,config.size*0.75)))
         return true
     }
 }
